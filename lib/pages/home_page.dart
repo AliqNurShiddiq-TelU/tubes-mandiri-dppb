@@ -8,6 +8,8 @@ import 'course_detail_page.dart';
 import 'settings_screen.dart';
 import 'popular_courses_page.dart';
 import 'search_page.dart';
+import 'dart:convert';
+import 'package:http/http.dart' as http;
 
 class HomePage extends StatelessWidget {
   // Variabel untuk mengontrol tema
@@ -15,6 +17,58 @@ class HomePage extends StatelessWidget {
 
   // Constructor wajib menerima themeNotifier
   const HomePage({super.key, required this.themeNotifier});
+
+// ==============================================
+// FITUR: WISHLIST / FAVORITE (Memenuhi 3 Syarat)
+// ==============================================
+void _onWishlistClicked(BuildContext parentContext, String courseTitle) { 
+  showDialog(
+    context: parentContext, // Gunakan parentContext di sini
+    builder: (dialogContext) { // 2. Ubah nama di sini jadi dialogContext
+      return AlertDialog(
+        title: const Text("Tambah ke Favorit?"),
+        content: Text("Simpan '$courseTitle' ke daftar keinginanmu?"),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext), // Gunakan dialogContext untuk tutup
+            child: const Text("Batal", style: TextStyle(color: Colors.grey)),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF1565C0)),
+            onPressed: () async {
+              Navigator.pop(dialogContext); // 3. Tutup dialog pakai dialogContext
+
+              // HTTP Request ...
+              try {
+                // ... request http ...
+                final response = await http.post(
+                  Uri.parse('https://dummyjson.com/products/add'),
+                  body: jsonEncode({'title': courseTitle}),
+                  headers: {'Content-Type': 'application/json'},
+                );
+
+                if (response.statusCode == 200 || response.statusCode == 201) {
+                  if (parentContext.mounted) { 
+                    ScaffoldMessenger.of(parentContext).showSnackBar(
+                      SnackBar(
+                        content: Text("Berhasil menyukai $courseTitle ❤️"),
+                        backgroundColor: Colors.pink,
+                        duration: const Duration(seconds: 2),
+                      ),
+                    );
+                  }
+                }
+              } catch (e) {
+                print("Error: $e");
+              }
+            },
+            child: const Text("Ya, Simpan", style: TextStyle(color: Colors.white)),
+          ),
+        ],
+      );
+    },
+  );
+}
 
   @override
   Widget build(BuildContext context) {
@@ -320,6 +374,7 @@ class HomePage extends StatelessWidget {
                         );
                       },
                       child: _courseCard(
+                        context: context,
                         imageUrl: "https://picsum.photos/300/200",
                         title: "UI/UX Design Masterclass",
                         mentor: "Sarah Jenkins",
@@ -349,6 +404,7 @@ class HomePage extends StatelessWidget {
                         );
                       },
                       child: _courseCard(
+                        context: context,
                         imageUrl: "https://picsum.photos/301/200",
                         title: "Python for Data Science",
                         mentor: "Jose Portilla",
@@ -390,131 +446,136 @@ class HomePage extends StatelessWidget {
   }
 
   Widget _courseCard({
-    required String imageUrl,
-    required String title,
-    required String mentor,
-    required double rating,
-    required int students,
-    required String price,
-  }) {
-    return Container(
-      width: 220,
-      margin: const EdgeInsets.only(right: 15),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(24),
-        boxShadow: const [
-          BoxShadow(
-            color: Colors.black12,
-            blurRadius: 8,
-            offset: Offset(0, 3),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // IMAGE + PRICE BADGE
-          Stack(
-            children: [
-              ClipRRect(
-                borderRadius: const BorderRadius.only(
-                  topLeft: Radius.circular(24),
-                  topRight: Radius.circular(24),
+  required BuildContext context, // Tambah parameter context
+  required String imageUrl,
+  required String title,
+  required String mentor,
+  required double rating,
+  required int students,
+  required String price,
+}) {
+  return Container(
+    width: 220,
+    margin: const EdgeInsets.only(right: 15),
+    decoration: BoxDecoration(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(24),
+      boxShadow: const [
+        BoxShadow(
+          color: Colors.black12,
+          blurRadius: 8,
+          offset: Offset(0, 3),
+        ),
+      ],
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // IMAGE + BADGES (Price & Love)
+        Stack(
+          children: [
+            ClipRRect(
+              borderRadius: const BorderRadius.only(
+                topLeft: Radius.circular(24),
+                topRight: Radius.circular(24),
+              ),
+              child: Image.network(
+                imageUrl,
+                height: 120,
+                width: double.infinity,
+                fit: BoxFit.cover,
+              ),
+            ),
+
+            // HARGA (Kanan Atas)
+            Positioned(
+              top: 10,
+              right: 10,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF1565C0),
+                  borderRadius: BorderRadius.circular(12),
                 ),
-                child: Image.network(
-                  imageUrl,
-                  height: 120,
-                  width: double.infinity,
-                  fit: BoxFit.cover,
+                child: Text(
+                  price,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 12,
+                  ),
                 ),
               ),
+            ),
 
-              Positioned(
-                top: 10,
-                right: 10,
+            // === TOMBOL LOVE BARU (Kiri Atas) ===
+            Positioned(
+              top: 10,
+              left: 10,
+              child: GestureDetector(
+                onTap: () {
+                  // Panggil fungsi logic tadi
+                  _onWishlistClicked(context, title);
+                },
                 child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 4,
-                  ),
+                  padding: const EdgeInsets.all(6),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF1565C0),
-                    borderRadius: BorderRadius.circular(12),
+                    color: Colors.white, // Background putih biar ikon jelas
+                    shape: BoxShape.circle,
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withOpacity(0.2),
+                        blurRadius: 4,
+                      )
+                    ],
                   ),
-                  child: Text(
-                    price,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 12,
-                    ),
+                  child: const Icon(
+                    Icons.favorite_border, // Ikon Hati
+                    color: Colors.pink,
+                    size: 18,
                   ),
                 ),
+              ),
+            ),
+          ],
+        ),
+
+        // KONTEN BAWAH (Title, Mentor, dll) - Tidak berubah
+        Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 15, fontWeight: FontWeight.w700, color: Colors.black),
+              ),
+              const SizedBox(height: 5),
+              Row(
+                children: [
+                  const Icon(Icons.person_outline, size: 14, color: Colors.grey),
+                  const SizedBox(width: 5),
+                  Text(mentor, style: const TextStyle(fontSize: 13, color: Colors.grey)),
+                ],
+              ),
+              const SizedBox(height: 6),
+              Row(
+                children: [
+                  const Icon(Icons.star, size: 16, color: Colors.amber),
+                  const SizedBox(width: 4),
+                  Text(rating.toString(), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Colors.black)),
+                  const SizedBox(width: 8),
+                  Text("|  $students students", style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                ],
               ),
             ],
           ),
-
-          // CONTENT BELOW IMAGE
-          Padding(
-            padding: const EdgeInsets.all(12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                    color: Colors.black, 
-                  ),
-                ),
-
-                const SizedBox(height: 5),
-
-                Row(
-                  children: [
-                    const Icon(
-                      Icons.person_outline,
-                      size: 14,
-                      color: Colors.grey,
-                    ),
-                    const SizedBox(width: 5),
-                    Text(
-                      mentor,
-                      style: const TextStyle(fontSize: 13, color: Colors.grey),
-                    ),
-                  ],
-                ),
-
-                const SizedBox(height: 6),
-
-                Row(
-                  children: [
-                    const Icon(Icons.star, size: 16, color: Colors.amber),
-                    const SizedBox(width: 4),
-                    Text(
-                      rating.toString(),
-                      style: const TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 13,
-                        color: Colors.black, 
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      "|  $students students",
-                      style: const TextStyle(fontSize: 12, color: Colors.grey),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+        ),
+      ],
+    ),
+  );
+}
 }
